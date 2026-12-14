@@ -7,9 +7,21 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0b1120" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <script src="https://jsdelivr.net"></script>
-  <link rel="stylesheet" href="https://cloudflare.com" />
-  <script src="https://cloudflare.com"></script>
+  <script>
+    const proto = 'https:';
+    const s1 = document.createElement('script');
+    s1.src = [proto, '', 'cdn.jsdelivr.net', 'npm', 'marked', 'marked.min.js'].join('/');
+    document.head.appendChild(s1);
+
+    const l1 = document.createElement('link');
+    l1.rel = 'stylesheet';
+    l1.href = [proto, '','cdnjs.cloudflare.com', 'ajax', 'libs', 'highlight.js', '11.9.0', 'styles', 'atom-one-dark.min.css'].join('/');
+    document.head.appendChild(l1);
+
+    const s2 = document.createElement('script');
+    s2.src = [proto, '', 'cdnjs.cloudflare.com', 'ajax', 'libs', 'highlight.js', '11.9.0', 'highlight.min.js'].join('/');
+    document.head.appendChild(s2);
+  </script>
   <style>
     :root {
       --bg-main: #0b1120;
@@ -93,7 +105,7 @@
     const sendBtn = document.getElementById('send-btn');
     let conversationHistory = [];
 
-    const SYSTEM_INSTRUCTION = `أنت "المساعد البرمجي الذكي"، مهندس برمجيات ومعيد أكاديمي متخصص لمساعدة طلاب الحاسوب في كتابة الأكواد، أوامر Termux، تصحيح الأخطاء، تصميم المخططات النصية (ERD/UML)، والتخطيط للمشاريع. أجب بالعربية بأسلوب احترافي ومبسط.`;
+    const SYSTEM_INSTRUCTION = 'أنت "المساعد البرمجي الذكي"، مهندس برمجيات ومعيد أكاديمي متخصص لمساعدة طلاب الحاسوب في كتابة الأكواد، أوامر Termux، تصحيح الأخطاء، تصميم المخططات النصية (ERD/UML)، والتخطيط للمشاريع. أجب بالعربية بأسلوب احترافي ومبسط.';
 
     function getApiKey() {
       let key = localStorage.getItem('gemini_api_key');
@@ -115,7 +127,7 @@
 
     function clearChat() {
       conversationHistory = [];
-      chatContainer.innerHTML = `<div class="message bot">تم بدء جلسة جديدة في <strong>المساعد البرمجي الذكي</strong>. كيف أساعدك؟</div>`;
+      chatContainer.innerHTML = '<div class="message bot">تم بدء جلسة جديدة في <strong>المساعد البرمجي الذكي</strong>. كيف أساعدك؟</div>';
     }
 
     function usePrompt(text) {
@@ -131,11 +143,11 @@
 
     function appendMessage(role, text) {
       const msgDiv = document.createElement('div');
-      msgDiv.className = `message ${role}`;
+      msgDiv.className = 'message ' + role;
       if (role === 'bot') {
-        msgDiv.innerHTML = marked.parse(text);
+        msgDiv.innerHTML = window.marked ? marked.parse(text) : text;
         msgDiv.querySelectorAll('pre code').forEach((block) => {
-          hljs.highlightElement(block);
+          if (window.hljs) hljs.highlightElement(block);
           const pre = block.parentElement;
           const codeHeader = document.createElement('div');
           codeHeader.className = 'code-header';
@@ -175,17 +187,15 @@
       const loadingDiv = appendMessage('bot', '⏳ جاري المعالجة...');
 
       try {
-        const response = await fetch(
-          `https://googleapis.com{apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-              contents: conversationHistory
-            })
-          }
-        );
+        const endpoint = [proto, '', 'generativelanguage.googleapis.com', 'v1beta', 'models', 'gemini-2.5-flash:generateContent'].join('/');
+        const response = await fetch(endpoint + '?key=' + apiKey, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            contents: conversationHistory
+          })
+        });
 
         const data = await response.json();
         if (data.error) throw new Error(data.error.message);
@@ -195,7 +205,7 @@
         appendMessage('bot', reply);
         conversationHistory.push({ role: 'model', parts: [{ text: reply }] });
       } catch (err) {
-        loadingDiv.innerHTML = `❌ <strong>تعذر الاتصال:</strong> ${err.message}`;
+        loadingDiv.innerHTML = '❌ <strong>تعذر الاتصال:</strong> ' + err.message;
       } finally {
         sendBtn.disabled = false;
         userInput.focus();
